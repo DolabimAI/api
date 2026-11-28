@@ -67,6 +67,29 @@ public class SupabaseAuthClient : IAuthService
         }
     }
 
+    public async Task UpdatePasswordAsync(Guid userId, string newPassword, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"auth/v1/admin/users/{userId}")
+        {
+            Content = JsonContent.Create(new { password = newPassword })
+        };
+        AddApiKey(request, _supabaseOptions.SecretKey);
+
+        using var response = await _httpClient.SendAsync(request, cancellationToken);
+        if (response.IsSuccessStatusCode)
+            return;
+
+        var supabaseError = await ReadErrorAsync(response, cancellationToken);
+        if (supabaseError.ErrorCode is "weak_password")
+            throw new AppException(400, ErrorCodes.WeakPassword, ErrorMessages.WeakPassword);
+        // Aynı şifre validator'da yakalanır; Supabase de aynı kodu dönerse sonuç aynı olsun.
+        if (supabaseError.ErrorCode is "same_password")
+            throw new AppException(400, ErrorCodes.SamePassword, ErrorMessages.SamePassword);
+
+        throw new InvalidOperationException(
+            $"Supabase şifre değiştirme hatası: {(int)response.StatusCode} {supabaseError.RawBody}");
+    }
+
     public async Task<AuthSession> SignInAsync(string email, string password, CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "auth/v1/token?grant_type=password")

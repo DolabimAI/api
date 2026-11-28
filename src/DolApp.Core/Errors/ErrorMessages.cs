@@ -21,6 +21,8 @@ public static class ErrorMessages
     public const string InvalidEmail = "Lütfen geçerli bir e-posta adresi gir.";
     public const string Under18 = "DolabımAI'yi kullanabilmek için 18 yaşında ya da daha büyük olman gerekiyor.";
     public const string ConsentRequired = "Kayıt olabilmek için onam metnini okuyup onaylaman gerekiyor.";
+    public const string SamePassword = "Yeni şifren mevcut şifrenden farklı olmalı.";
+    public const string AccountDeletionFailed = "Hesabın şu an silinemedi. Biraz sonra tekrar dener misin?";
 
     // Şehrim
     public const string CityRequired = "İlçe seçebilmek için önce il seçmen gerekiyor.";

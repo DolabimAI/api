@@ -13,6 +13,11 @@ public class FakeAuthService : IAuthService
     /// Doluysa ilgili metot bu hatayı verir.
     public Exception? CreateUserException { get; set; }
     public Exception? SignInException { get; set; }
+    public Exception? DeleteUserException { get; set; }
+    public Exception? UpdatePasswordException { get; set; }
+
+    /// UpdatePasswordAsync hangi (id, yeni şifre) ile çağrıldı?
+    public List<(Guid UserId, string NewPassword)> UpdatedPasswords { get; } = new();
 
     /// DeleteUserAsync hangi id'lerle çağrıldı?
     public List<Guid> DeletedUserIds { get; } = new();
@@ -27,7 +32,19 @@ public class FakeAuthService : IAuthService
 
     public Task DeleteUserAsync(Guid userId, CancellationToken cancellationToken)
     {
+        if (DeleteUserException is not null)
+            return Task.FromException(DeleteUserException);
+
         DeletedUserIds.Add(userId);
+        return Task.CompletedTask;
+    }
+
+    public Task UpdatePasswordAsync(Guid userId, string newPassword, CancellationToken cancellationToken)
+    {
+        if (UpdatePasswordException is not null)
+            return Task.FromException(UpdatePasswordException);
+
+        UpdatedPasswords.Add((userId, newPassword));
         return Task.CompletedTask;
     }
 

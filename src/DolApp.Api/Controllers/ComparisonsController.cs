@@ -1,5 +1,6 @@
 ﻿using DolApp.Api.Middleware;
 using DolApp.Application.UseCases.Comparisons.Common;
+using DolApp.Application.UseCases.Comparisons.CompleteComparison;
 using DolApp.Application.UseCases.Comparisons.CreateSession;
 using DolApp.Application.UseCases.Comparisons.RejectBoth;
 using DolApp.Application.UseCases.Comparisons.SelectOutfit;
@@ -10,7 +11,7 @@ namespace DolApp.Api.Controllers;
 
 /// Karşılaştırma uçları (/api/comparisons, C5–C8). Hepsi token ister (Program.cs'teki RequireAuthorization).
 /// Hiçbir cevapta yöntem bilgisi (kural / öğrenen), left_method_id ya da sonuç değeri yoktur.
-/// C5: sessions. C6: select, reject-both. C7 (complete) ve C8 (swap) bu controller'a eklenecek.
+/// C5: sessions. C6: select, reject-both. C7: complete. C8 (swap) bu controller'a eklenecek.
 
 [ApiController]
 [Route("api/comparisons")]
@@ -68,5 +69,21 @@ public class ComparisonsController : ControllerBase
         if (rejectBothResponse.NoMoreCandidates)
             return Ok(new { noMoreCandidates = true });
         return Ok(rejectBothResponse.Comparison);
+    }
+
+    /// Son karar: { "decision": "liked" | "not_liked" }. Seçilmiş kartta ya da tek kartta çalışır.
+    /// İki kart hâlâ ekrandaysa 409 not_selected; karar zaten verilmişse (çift tıklama dahil) 409 already_answered.
+    /// Cevap { "completed": true }; sonuç değeri dönmez.
+    [HttpPost("{comparisonId}/complete")]
+    [ProducesResponseType<CompleteComparisonResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<CompleteComparisonResponse>> Complete(
+        long comparisonId, CompleteComparisonRequest request, CancellationToken cancellationToken)
+    {
+        request.ComparisonId = comparisonId;   // id adresten; gövdedeki alan yok sayılır ([JsonIgnore])
+        var completeComparisonResponse = await _mediator.Send(request, cancellationToken);
+        return Ok(completeComparisonResponse);
     }
 }

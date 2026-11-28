@@ -2,6 +2,7 @@
 using DolApp.Core.Entities;
 using DolApp.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace DolApp.Infrastructure.Repositories;
 
@@ -44,6 +45,83 @@ public class ComparisonRepository : IComparisonRepository
         // Oturumun Comparisons listesindeki kartlar da eklenir; EF önce oturumu yazar, kartlara session_id'yi kendisi verir.
         _dbContext.ComparisonSessions.Add(session);
     }
+
+    public async Task<Comparison?> GetForUserAsync(long comparisonId, Guid userId, CancellationToken cancellationToken)
+    {
+        // Oturum koşulu sahipliği sağlar: başkasının kartı "yok" gibi görünür.
+        return await _dbContext.Comparisons
+            .AsNoTracking()
+            .Include(comparison => comparison.Session)
+            .FirstOrDefaultAsync(
+                comparison => comparison.Id == comparisonId && comparison.Session.UserId == userId, cancellationToken);
+    }
+
+    public async Task<List<Comparison>> GetBySessionAsync(long sessionId, CancellationToken cancellationToken)
+    {
+        return await _dbContext.Comparisons
+            .AsNoTracking()
+            .Where(comparison => comparison.SessionId == sessionId)
+            .OrderBy(comparison => comparison.SequenceNo)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<bool> TrySelectAsync(
+        long comparisonId, long pendingResultId, long selectedResultId, DateTime selectedAtUtc,
+        CancellationToken cancellationToken)
+    {
+        // UPDATE ... WHERE id = @id AND result_id = @bekliyor: ikinci istek satırı BEKLIYOR bulamaz, 0 döner.
+        var updatedRows = await _dbContext.Comparisons
+            .Where(comparison => comparison.Id == comparisonId && comparison.ResultId == pendingResultId)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(comparison => comparison.ResultId, selectedResultId)
+                .SetProperty(comparison => comparison.SelectedAt, selectedAtUtc),
+                cancellationToken);
+
+        return updatedRows == 1;
+    }
+
+    public async Task<bool> TryRejectBothAsync(
+        long comparisonId, long pendingResultId, long neitherResultId, DateTime completedAtUtc,
+        Comparison? nextComparison, CancellationToken cancellationToken)
+    {
+        // Eski kartın HICBIRI olması ve yeni kartın eklenmesi tek işlem: ya ikisi ya hiçbiri.
+        await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+        var updatedRows = await _dbContext.Comparisons
+            .Where(comparison => comparison.Id == comparisonId && comparison.ResultId == pendingResultId)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(comparison => comparison.ResultId, neitherResultId)
+                .SetProperty(comparison => comparison.CompletedAt, completedAtUtc),
+                cancellationToken);
+
+        if (updatedRows != 1)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return false;
+        }
+
+        if (nextComparison is not null)
+        {
+            _dbContext.Comparisons.Add(nextComparison);
+            try
+            {
+                await _dbContext.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException exception) when (IsUniqueViolation(exception))
+            {
+                // (session_id, sequence_no) tekil kuralı: aynı sıra no'lu kart başka bir istekte yazılmış.
+                await transaction.RollbackAsync(cancellationToken);
+                _dbContext.Entry(nextComparison).State = EntityState.Detached;
+                return false;
+            }
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
+
+    private static bool IsUniqueViolation(DbUpdateException exception) =>
+        exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
 
     public async Task SaveChangesAsync(CancellationToken cancellationToken)
     {

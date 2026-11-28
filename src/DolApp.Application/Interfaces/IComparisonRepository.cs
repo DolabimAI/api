@@ -20,6 +20,26 @@ public interface IComparisonRepository
     /// Yeni oturumu ve Comparisons listesine eklenmiş kartları ekler; veritabanına yazmaz (SaveChangesAsync).
     void AddSession(ComparisonSession session);
 
+    /// Kullanıcının kendi oturumundaki kart, oturumuyla birlikte. Takipsiz.
+    /// Kart yoksa ya da başka bir kullanıcınınsa null; uç 404 döner (sahiplik kuralı, T-17).
+    Task<Comparison?> GetForUserAsync(long comparisonId, Guid userId, CancellationToken cancellationToken);
+
+    /// Oturumdaki bütün kartlar, sıra numarasıyla. Takipsiz. C6: bu oturumda reddedilen kombinler ve yeni kartın sıra no'su.
+    Task<List<Comparison>> GetBySessionAsync(long sessionId, CancellationToken cancellationToken);
+
+    /// Kart hâlâ BEKLIYOR ise sonucu ve selected_at'i yazar. Kontrol ve yazma veritabanında tek komuttur:
+    /// aynı anda iki istek gelirse (çift tıklama, T-23) yalnızca biri yazar. Yazdıysa true, kart artık BEKLIYOR değilse false.
+    Task<bool> TrySelectAsync(
+        long comparisonId, long pendingResultId, long selectedResultId, DateTime selectedAtUtc,
+        CancellationToken cancellationToken);
+
+    /// Kart hâlâ BEKLIYOR ise HICBIRI ve completed_at'i yazar; nextComparison verilmişse aynı işlemde onu da ekler.
+    /// Yazdıysa true. Kart artık BEKLIYOR değilse ya da aynı sıra no'lu kart başka bir istekte yazıldıysa false
+    /// ve hiçbir şey yazılmaz (T-23).
+    Task<bool> TryRejectBothAsync(
+        long comparisonId, long pendingResultId, long neitherResultId, DateTime completedAtUtc,
+        Comparison? nextComparison, CancellationToken cancellationToken);
+
     /// Takipteki bütün değişiklikleri (eklenen oturum ve kartlar, değişen sonuçlar) tek SaveChanges ile yazar = tek işlem.
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }

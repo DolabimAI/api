@@ -2,7 +2,7 @@
 
 namespace DolApp.Application.Interfaces;
 
-/// Karşılaştırma oturumları ve kartları (comparison_sessions, comparisons). C5 ile başlar; C6, C7 ve C10 da kullanacak.
+/// Karşılaştırma oturumları ve kartları (comparison_sessions, comparisons). C5 ile başlar; C6 ve C7 kullanır, C10 da kullanacak.
 /// Yazma kalıbı: metotlar yalnızca ekler ya da takipli satır döner; SaveChangesAsync hepsini tek seferde yazar (tek işlem).
 /// Sahiplik oturum üzerinden sağlanır: yalnızca kullanıcının kendi oturumlarındaki kartlar döner.
 
@@ -39,6 +39,15 @@ public interface IComparisonRepository
     Task<bool> TryRejectBothAsync(
         long comparisonId, long pendingResultId, long neitherResultId, DateTime completedAtUtc,
         Comparison? nextComparison, CancellationToken cancellationToken);
+
+    /// Kartın parça değişiklikleri (outfit_changes, C8 yazar), order_no sırasıyla. Takipsiz. C7: değişiklik var mı, son kombin.
+    Task<List<OutfitChange>> GetOutfitChangesAsync(long comparisonId, CancellationToken cancellationToken);
+
+    /// Kartın sonucu hâlâ currentResultId ise son sonucu, final_outfit'i ve completed_at'i yazar (C7). Kontrol ve yazma
+    /// veritabanında tek komuttur: aynı anda iki istek gelirse yalnızca biri yazar. Yazdıysa true, sonuç değişmişse false.
+    Task<bool> TryCompleteAsync(
+        long comparisonId, long currentResultId, long finalResultId, List<long> finalOutfit, DateTime completedAtUtc,
+        CancellationToken cancellationToken);
 
     /// Takipteki bütün değişiklikleri (eklenen oturum ve kartlar, değişen sonuçlar) tek SaveChanges ile yazar = tek işlem.
     Task SaveChangesAsync(CancellationToken cancellationToken);

@@ -120,6 +120,30 @@ public class ComparisonRepository : IComparisonRepository
         return true;
     }
 
+    public async Task<List<OutfitChange>> GetOutfitChangesAsync(long comparisonId, CancellationToken cancellationToken)
+    {
+        return await _dbContext.OutfitChanges
+            .AsNoTracking()
+            .Where(outfitChange => outfitChange.ComparisonId == comparisonId)
+            .OrderBy(outfitChange => outfitChange.OrderNo)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<bool> TryCompleteAsync(
+        long comparisonId, long currentResultId, long finalResultId, List<long> finalOutfit, DateTime completedAtUtc,
+        CancellationToken cancellationToken)
+    {
+        // "Yalnızca sonuç hâlâ okuduğumuz gibiyse" tek UPDATE komutu: ikinci istek güncelleyecek satır bulamaz.
+        var updatedRows = await _dbContext.Comparisons
+            .Where(comparison => comparison.Id == comparisonId && comparison.ResultId == currentResultId)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(comparison => comparison.ResultId, finalResultId)
+                .SetProperty(comparison => comparison.FinalOutfit, finalOutfit)
+                .SetProperty(comparison => comparison.CompletedAt, completedAtUtc),
+                cancellationToken);
+        return updatedRows == 1;
+    }
+
     private static bool IsUniqueViolation(DbUpdateException exception) =>
         exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
 

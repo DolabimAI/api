@@ -45,4 +45,5 @@ public static class ErrorMessages
     public const string WardrobeNotReady = "Kombin önerebilmemiz için dolabında henüz yeterli parça yok.";
     public const string NoCandidates = "Bu koşullara uygun kombin bulamadık.";
     public const string AlreadyAnswered = "Bu kombinler için seçimin zaten kaydedildi.";
+    public const string NotSelected = "Önce kombinlerden birini seçmelisin.";
 }

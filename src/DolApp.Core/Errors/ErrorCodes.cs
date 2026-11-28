@@ -41,6 +41,7 @@ public static class ErrorCodes
     public const string RecommendationFailed = "recommendation_failed";
     public const string WardrobeNotReady = "wardrobe_not_ready";
     public const string NoCandidates = "no_candidates";
+    public const string AlreadyAnswered = "already_answered";
 }
 
 

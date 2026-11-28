@@ -1,5 +1,8 @@
 ﻿using DolApp.Api.Middleware;
+using DolApp.Application.UseCases.Comparisons.Common;
 using DolApp.Application.UseCases.Comparisons.CreateSession;
+using DolApp.Application.UseCases.Comparisons.RejectBoth;
+using DolApp.Application.UseCases.Comparisons.SelectOutfit;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 
@@ -7,7 +10,7 @@ namespace DolApp.Api.Controllers;
 
 /// Karşılaştırma uçları (/api/comparisons, C5–C8). Hepsi token ister (Program.cs'teki RequireAuthorization).
 /// Hiçbir cevapta yöntem bilgisi (kural / öğrenen), left_method_id ya da sonuç değeri yoktur.
-/// C5: sessions. C6 (select, reject-both), C7 (complete) ve C8 (swap) bu controller'a eklenecek.
+/// C5: sessions. C6: select, reject-both. C7 (complete) ve C8 (swap) bu controller'a eklenecek.
 
 [ApiController]
 [Route("api/comparisons")]
@@ -33,5 +36,37 @@ public class ComparisonsController : ControllerBase
     {
         var createSessionResponse = await _mediator.Send(request, cancellationToken);
         return StatusCode(StatusCodes.Status201Created, createSessionResponse);
+    }
+
+    /// Kart seçimi: kullanıcının ekranda seçtiği taraf ("left" / "right"). Cevapta seçilen kombin döner.
+    /// Tek kartta 400, başkasının kartında 404, cevabı zaten kaydedilmiş kartta (çift tıklama dahil) 409.
+    [HttpPost("{comparisonId}/select")]
+    [ProducesResponseType<SelectOutfitResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<SelectOutfitResponse>> SelectOutfit(
+        long comparisonId, SelectOutfitRequest request, CancellationToken cancellationToken)
+    {
+        request.ComparisonId = comparisonId;   // id adresten; gövdedeki alan yok sayılır ([JsonIgnore])
+        var selectOutfitResponse = await _mediator.Send(request, cancellationToken);
+        return Ok(selectOutfitResponse);
+    }
+
+    /// "İkisi de olmaz": kart HICBIRI olur ve aynı oturumda yeni kart gelir. Gövdesiz.
+    /// 200 cevabı iki biçimden biridir: yeni kart (aşağıdaki şema, sessions'taki "comparison" ile aynı)
+    /// ya da aday kalmadıysa { "noMoreCandidates": true }. Python hatasında 502 ve hiçbir şey değişmez.
+    [HttpPost("{comparisonId}/reject-both")]
+    [ProducesResponseType<ComparisonCard>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status502BadGateway)]
+    public async Task<IActionResult> RejectBoth(long comparisonId, CancellationToken cancellationToken)
+    {
+        var rejectBothResponse = await _mediator.Send(new RejectBothRequest { ComparisonId = comparisonId }, cancellationToken);
+        if (rejectBothResponse.NoMoreCandidates)
+            return Ok(new { noMoreCandidates = true });
+        return Ok(rejectBothResponse.Comparison);
     }
 }

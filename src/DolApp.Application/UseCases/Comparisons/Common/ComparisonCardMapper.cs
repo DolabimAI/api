@@ -33,6 +33,26 @@ public static class ComparisonCardMapper
         };
     }
 
+    /// Seçilen kombinin ana parçaları (select cevabı, C6). Kartla aynı biçim.
+    public static List<OutfitCardItem> ToOutfitItems(
+        IEnumerable<long> itemIds,
+        IReadOnlyDictionary<long, Clothe> clothesById,
+        IReadOnlyDictionary<string, string> imageUrls)
+    {
+        return itemIds.Select(itemId => ToOutfitItem(itemId, clothesById, imageUrls)).ToList();
+    }
+
+    /// Aksesuarlar (select cevabı, C6). Kartla aynı biçim.
+    public static List<AccessoryCardItem> ToAccessoryItems(
+        IEnumerable<long> itemIds,
+        IReadOnlyDictionary<long, Clothe> clothesById,
+        IReadOnlyDictionary<string, string> imageUrls)
+    {
+        return itemIds
+            .Select(itemId => new AccessoryCardItem { Id = itemId, ImageUrl = ImageUrlOf(itemId, clothesById, imageUrls) })
+            .ToList();
+    }
+
     /// Kartlardaki parçaların depo yolları (tekrarsız, boş olanlar hariç). Handler bunlar için tek istekte süreli bağlantı alır.
     public static List<string> CollectImagePaths(Comparison comparison, IReadOnlyDictionary<long, Clothe> clothesById)
     {

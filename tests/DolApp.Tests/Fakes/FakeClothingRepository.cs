@@ -3,12 +3,21 @@ using DolApp.Core.Entities;
 
 namespace DolApp.Tests.Fakes;
 
-/// IClothingRepository'nin test için sahte hali: yalnızca C9'un kullandığı metot çalışır (ClothesWithImage listesi).
-/// Değişiklikler nesnelerin üzerinde kalır; kaydetme IUserRepository.SaveChangesAsync ile (aynı DbContext) yapılır.
+/// IClothingRepository'nin test için sahte hali: veritabanına gitmez.
+///   C9: GetWithImageForUpdateAsync, ClothesWithImage listesinden (kaydetme IUserRepository.SaveChangesAsync ile).
+///   C3 (Z5): Clothes listesi dolabın parçalarıdır; sahiplik gerçek depodaki gibi dolap id'siyle süzülür.
+///   Silinen, eklenen parçalar ve SaveChanges sayısı testte kontrol edilir. Kullanılmayan metot hata verir.
 
 public class FakeClothingRepository : IClothingRepository
 {
     public List<Clothe> ClothesWithImage { get; } = new();
+
+    /// C3 testlerinin parçaları (her dolaptan).
+    public List<Clothe> Clothes { get; } = new();
+
+    public List<Clothe> DeletedClothes { get; } = new();
+    public List<(Clothe Clothe, ModelPrediction ModelPrediction)> AddedClothes { get; } = new();
+    public int SaveChangesCount { get; private set; }
 
     public Task<List<Clothe>> GetWithImageForUpdateAsync(long wardrobeId, CancellationToken cancellationToken)
     {
@@ -16,22 +25,36 @@ public class FakeClothingRepository : IClothingRepository
     }
 
     public Task<List<Clothe>> GetDraftsAsync(long wardrobeId, long draftStatusId, CancellationToken cancellationToken) =>
-        throw new NotImplementedException("Bu testte kullanılmıyor.");
+        Task.FromResult(Clothes.Where(clothe => clothe.WardrobeId == wardrobeId && clothe.StatusId == draftStatusId).ToList());
 
-    public Task DeleteAsync(IReadOnlyCollection<Clothe> clothes, CancellationToken cancellationToken) =>
-        throw new NotImplementedException("Bu testte kullanılmıyor.");
+    public Task DeleteAsync(IReadOnlyCollection<Clothe> clothes, CancellationToken cancellationToken)
+    {
+        foreach (var clothe in clothes)
+        {
+            Clothes.Remove(clothe);
+            DeletedClothes.Add(clothe);
+        }
+        return Task.CompletedTask;
+    }
 
-    public Task AddWithPredictionAsync(Clothe clothe, ModelPrediction modelPrediction, CancellationToken cancellationToken) =>
-        throw new NotImplementedException("Bu testte kullanılmıyor.");
+    public Task AddWithPredictionAsync(Clothe clothe, ModelPrediction modelPrediction, CancellationToken cancellationToken)
+    {
+        AddedClothes.Add((clothe, modelPrediction));
+        return Task.CompletedTask;
+    }
 
+    /// Gerçek depodaki gibi: parça başka dolaptaysa null (uç 404 döner, T-17).
     public Task<Clothe?> GetForUpdateAsync(long clothingId, long wardrobeId, CancellationToken cancellationToken) =>
-        throw new NotImplementedException("Bu testte kullanılmıyor.");
+        Task.FromResult(Clothes.FirstOrDefault(clothe => clothe.Id == clothingId && clothe.WardrobeId == wardrobeId));
 
     public Task<List<Clothe>> GetApprovedAsync(long wardrobeId, long approvedStatusId, CancellationToken cancellationToken) =>
         throw new NotImplementedException("Bu testte kullanılmıyor.");
 
-    public Task SaveChangesAsync(CancellationToken cancellationToken) =>
-        throw new NotImplementedException("Bu testte kullanılmıyor.");
+    public Task SaveChangesAsync(CancellationToken cancellationToken)
+    {
+        SaveChangesCount++;
+        return Task.CompletedTask;
+    }
 
     public Task<List<Clothe>> GetByIdsAsync(long wardrobeId, List<long> clothingIds, CancellationToken cancellationToken) =>
         throw new NotImplementedException("Bu testte kullanılmıyor.");

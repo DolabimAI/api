@@ -21,9 +21,10 @@ public class FakeImageStorage : IImageStorage
         return Task.CompletedTask;
     }
 
+    /// Süreli bağlantının taklidi: yolun önüne sabit bir adres eklenir.
     public Task<string?> CreateSignedUrlAsync(string imagePath, CancellationToken cancellationToken)
     {
-        throw new NotImplementedException("Bu testte kullanılmıyor.");
+        return Task.FromResult<string?>($"https://depo.test/{imagePath}");
     }
 
     public Task<IReadOnlyDictionary<string, string>> CreateSignedUrlsAsync(

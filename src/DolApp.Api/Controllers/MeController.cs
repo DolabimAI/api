@@ -1,5 +1,6 @@
 ﻿using DolApp.Application.UseCases.Account.AcceptOnboarding;
 using DolApp.Application.UseCases.Account.ChangePassword;
+using DolApp.Application.UseCases.Account.DeleteMe;
 using DolApp.Application.UseCases.Account.GetMe;
 using DolApp.Application.UseCases.Account.UpdateMe;
 using DolApp.Api.Middleware;
@@ -54,6 +55,17 @@ public class MeController : ControllerBase
     public async Task<IActionResult> ChangePassword(ChangePasswordRequest request, CancellationToken cancellationToken)
     {
         await _mediator.Send(request, cancellationToken);
+        return NoContent();
+    }
+
+    /// Hesabı siler (S10): görseller, giriş hesabı, users satırı (kişisel bilgiler boşaltılır, is_deleted).
+    /// Başarıda 204. Bir adım yarıda kalırsa 502 account_deletion_failed; tekrar çağrı kalan adımları tamamlar.
+    [HttpDelete]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status502BadGateway)]
+    public async Task<IActionResult> DeleteMe(CancellationToken cancellationToken)
+    {
+        await _mediator.Send(new DeleteMeRequest(), cancellationToken);
         return NoContent();
     }
 }

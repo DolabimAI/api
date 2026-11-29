@@ -18,6 +18,8 @@ public static class ErrorCodes
     public const string InvalidEmail = "invalid_email";
     public const string Under18 = "under_18";
     public const string ConsentRequired = "consent_required";
+    public const string SamePassword = "same_password";
+    public const string AccountDeletionFailed = "account_deletion_failed";
 
     // Şehrim
     public const string CityRequired = "city_required";
@@ -43,6 +45,7 @@ public static class ErrorCodes
     public const string NoCandidates = "no_candidates";
     public const string AlreadyAnswered = "already_answered";
     public const string NotSelected = "not_selected";
+
 }
 
 

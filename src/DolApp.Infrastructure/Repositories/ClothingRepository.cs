@@ -63,6 +63,14 @@ public class ClothingRepository : IClothingRepository
             .Where(clothe => clothe.WardrobeId == wardrobeId && clothingIds.Contains(clothe.Id))
             .ToListAsync(cancellationToken);
     }
+    public async Task<List<Clothe>> GetWithImageForUpdateAsync(long wardrobeId, CancellationToken cancellationToken)
+    {
+        // Takipli: image_path boşaltılıp kaydedilecek. Durum süzülmez: taslak ve silinmiş parçaların görselleri de silinir.
+        return await _dbContext.Clothes
+            .Where(clothe => clothe.WardrobeId == wardrobeId && clothe.ImagePath != null)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task SaveChangesAsync(CancellationToken cancellationToken)
     {
         await _dbContext.SaveChangesAsync(cancellationToken);

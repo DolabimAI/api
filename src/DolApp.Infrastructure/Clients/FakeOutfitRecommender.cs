@@ -17,6 +17,12 @@ namespace DolApp.Infrastructure.Clients;
 ///   - Hiç kombin kalmadıysa HasCandidates = false (Python'un no_candidates cevabı).
 ///   - Aksesuar istendiyse dolaptaki ilk aksesuar eklenir.
 ///   - LearnedPickMode her zaman "soguk_baslangic" (Python'da geçmişi olmayan kullanıcının modu).
+///
+/// /swap taklidi (C8; yöntem ve geçmiş dikkate alınmaz):
+///   - Ana parça: hedef kategoride, kombinde ve dışlananlarda (ExcludedItemIds) olmayan, hissedilen sıcaklığı
+///     parçanın sıcaklık aralığına giren ilk parça (id sırasıyla).
+///   - Aksesuar: kombinde ve dışlananlarda olmayan ilk aksesuar (id sırasıyla).
+///   - Uygun parça yoksa HasAlternative = false (Python'un no_alternative cevabı).
 
 public class FakeOutfitRecommender : IOutfitRecommender
 {
@@ -74,6 +80,32 @@ public class FakeOutfitRecommender : IOutfitRecommender
             LearnedPickMode = "soguk_baslangic",
             AccessoryIds = accessoryIds,
         });
+    }
+
+    public Task<OutfitSwapResult> SwapAsync(OutfitSwapRequest request, CancellationToken cancellationToken)
+    {
+        var blockedItemIds = request.CurrentOutfit.ItemIds
+            .Concat(request.CurrentOutfit.AccessoryIds)
+            .Concat(request.ExcludedItemIds)
+            .ToHashSet();
+        var feelsLikeTemp = request.Context.FeelsLikeTemp;
+
+        var candidates = request.TargetAccessoryId is not null
+            ? ItemsOf(request.Wardrobe, CategoryValues.Accessory)
+            : ItemsOf(request.Wardrobe, request.TargetCategory ?? string.Empty)
+                .Where(item => item.MinTemp <= feelsLikeTemp && feelsLikeTemp <= item.MaxTemp)
+                .ToList();
+        var newItem = candidates.FirstOrDefault(item => !blockedItemIds.Contains(item.Id));
+
+        if (newItem is null)
+        {
+            _logger.LogInformation("Değiştirme taklidi: uygun parça kalmadı (no_alternative).");
+            return Task.FromResult(new OutfitSwapResult { HasAlternative = false });
+        }
+
+        _logger.LogWarning(
+            "Python:UseFakeRecommender = true: değiştirme taklitten geliyor (yeni parça {NewItemId}).", newItem.Id);
+        return Task.FromResult(new OutfitSwapResult { HasAlternative = true, NewItemId = newItem.Id });
     }
 
     /// Üst × alt × ayakkabı sırasıyla kombinler (id sırasına göre); varsa dış giyim her kombine eklenir.

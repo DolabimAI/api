@@ -4,6 +4,7 @@ using DolApp.Application.UseCases.Comparisons.CompleteComparison;
 using DolApp.Application.UseCases.Comparisons.CreateSession;
 using DolApp.Application.UseCases.Comparisons.RejectBoth;
 using DolApp.Application.UseCases.Comparisons.SelectOutfit;
+using DolApp.Application.UseCases.Comparisons.SwapItem;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 
@@ -11,7 +12,7 @@ namespace DolApp.Api.Controllers;
 
 /// Karşılaştırma uçları (/api/comparisons, C5–C8). Hepsi token ister (Program.cs'teki RequireAuthorization).
 /// Hiçbir cevapta yöntem bilgisi (kural / öğrenen), left_method_id ya da sonuç değeri yoktur.
-/// C5: sessions. C6: select, reject-both. C7: complete. C8 (swap) bu controller'a eklenecek.
+/// C5: sessions. C6: select, reject-both. C7: complete. C8: swap.
 
 [ApiController]
 [Route("api/comparisons")]
@@ -69,6 +70,25 @@ public class ComparisonsController : ControllerBase
         if (rejectBothResponse.NoMoreCandidates)
             return Ok(new { noMoreCandidates = true });
         return Ok(rejectBothResponse.Comparison);
+    }
+
+    /// Parça ya da aksesuar değiştirme: { "categoryId": 1 } ya da { "accessoryId": 40, "action": "change" | "remove" }.
+    /// Seçilmiş kartta ya da tek kartta çalışır. 200 cevabı üç biçimden biridir: { newItem: { id, imageUrl } };
+    /// uygun parça yoksa { newItem: null, noAlternative: true } (hiçbir şey yazılmaz); aksesuar kaldırmada { newItem: null }.
+    /// Kategori ya da aksesuar bu kombinde yoksa 400 invalid_id; iki kart hâlâ ekrandaysa 409 not_selected; karar
+    /// verilmişse 409 already_answered; Python hatasında 502 ve hiçbir şey yazılmaz.
+    [HttpPost("{comparisonId}/swap")]
+    [ProducesResponseType<SwapItemResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status502BadGateway)]
+    public async Task<ActionResult<SwapItemResponse>> Swap(
+        long comparisonId, SwapItemRequest request, CancellationToken cancellationToken)
+    {
+        request.ComparisonId = comparisonId;   // id adresten; gövdedeki alan yok sayılır ([JsonIgnore])
+        var swapItemResponse = await _mediator.Send(request, cancellationToken);
+        return Ok(swapItemResponse);
     }
 
     /// Son karar: { "decision": "liked" | "not_liked" }. Seçilmiş kartta ya da tek kartta çalışır.

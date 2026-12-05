@@ -46,6 +46,8 @@ public static class ErrorCodes
     public const string AlreadyAnswered = "already_answered";
     public const string NotSelected = "not_selected";
 
+
+    // Ekip ucu: dışa aktarma (C10)
+    public const string Forbidden = "forbidden";
+
 }
-
-

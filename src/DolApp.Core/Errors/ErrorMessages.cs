@@ -48,4 +48,7 @@ public static class ErrorMessages
     public const string NoCandidates = "Bu koşullara uygun kombin bulamadık.";
     public const string AlreadyAnswered = "Bu kombinler için seçimin zaten kaydedildi.";
     public const string NotSelected = "Önce kombinlerden birini seçmelisin.";
+
+    // Ekip ucu: dışa aktarma (C10)
+    public const string Forbidden = "Bu işlem için yetkin yok.";
 }

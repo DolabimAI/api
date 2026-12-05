@@ -129,6 +129,43 @@ public class ComparisonRepository : IComparisonRepository
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<bool> TryAddOutfitChangeAsync(
+        OutfitChange outfitChange, long expectedResultId, CancellationToken cancellationToken)
+    {
+        await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+        // UPDATE ... SET result_id = result_id WHERE id = @id AND result_id = @beklenen: sonucu değiştirmez. Kart hâlâ
+        // aynı durumdaysa satırı işlem bitene kadar kilitler; bu arada gelen son karar (C7) kilidin açılmasını bekler.
+        // Kart sonuçlanmışsa 0 satır döner.
+        var lockedRows = await _dbContext.Comparisons
+            .Where(comparison => comparison.Id == outfitChange.ComparisonId && comparison.ResultId == expectedResultId)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(comparison => comparison.ResultId, comparison => comparison.ResultId),
+                cancellationToken);
+
+        if (lockedRows != 1)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return false;
+        }
+
+        _dbContext.OutfitChanges.Add(outfitChange);
+        try
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (IsUniqueViolation(exception))
+        {
+            // (comparison_id, order_no) tekil kuralı: aynı sıra no'lu değişiklik başka bir istekte yazılmış.
+            await transaction.RollbackAsync(cancellationToken);
+            _dbContext.Entry(outfitChange).State = EntityState.Detached;
+            return false;
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
+
     public async Task<bool> TryCompleteAsync(
         long comparisonId, long currentResultId, long finalResultId, List<long> finalOutfit, DateTime completedAtUtc,
         CancellationToken cancellationToken)

@@ -106,6 +106,20 @@ public static class DependencyInjection
             ConfidenceThreshold = OptionalDecimal(configuration, "Model:ConfidenceThreshold") ?? 0.40m,
         });
 
+        // Ekip ucu (C10): dışa aktarma anahtarı ve çalışma ayarları. Sınıflar Application'da; değerler burada okunur.
+        services.AddSingleton(new AdminOptions
+        {
+            Key = Optional(configuration, "Admin:Key") ?? string.Empty,
+        });
+        services.AddSingleton(new StudyOptions
+        {
+            TeamEmails = OptionalList(configuration, "Study:TeamEmails"),
+            PersonaEmails = OptionalList(configuration, "Study:PersonaEmails"),
+            StartDate = Optional(configuration, "Study:StartDate") is { } startDate
+                ? DateOnly.ParseExact(startDate, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
+                : StudyOptions.DefaultStartDate,
+        });
+
         // Bellek önbelleği: liste tabloları (lookups) burada tutulur. Tek örnek, bütün isteklerle paylaşılır.
         services.AddMemoryCache();
 
@@ -157,4 +171,12 @@ public static class DependencyInjection
         Optional(configuration, settingKey) is { } settingValue
             ? decimal.Parse(settingValue, System.Globalization.CultureInfo.InvariantCulture)
             : null;
+
+    /// Dizi ayarı ("Study:TeamEmails": ["a@b.com", ...]); yoksa boş liste. Boş öğeler atlanır.
+    private static List<string> OptionalList(IConfiguration configuration, string settingKey) =>
+        configuration.GetSection(settingKey).GetChildren()
+            .Select(child => child.Value)
+            .Where(settingValue => !string.IsNullOrWhiteSpace(settingValue))
+            .Select(settingValue => settingValue!.Trim())
+            .ToList();
 }
